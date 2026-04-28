@@ -1,0 +1,134 @@
+import mysql.connector
+from Config import *
+
+def drop_create_database(db_name):
+    conn = mysql.connector.connect(**database_config)
+    cursor = conn.cursor()
+    cursor.execute(f"DROP DATABASE IF EXISTS {db_name}")
+    cursor.execute(f"CREATE DATABASE {db_name}")
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def create_table_users(db_name):
+    conn = mysql.connector.connect(database=db_name, **database_config)
+    cursor = conn.cursor()
+
+    create_users = f"""
+    CREATE TABLE users (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        telegram_id BIGINT NOT NULL UNIQUE,
+        username VARCHAR(50),
+        name VARCHAR(50) NOT NULL,
+        register_date DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    """
+
+    cursor.execute(create_users)
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def create_table_spatial_queries(db_name):
+    conn = mysql.connector.connect(database=db_name, **database_config)
+    cursor = conn.cursor()
+
+    create_queries = f"""
+    CREATE TABLE spatial_queries (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        query_type ENUM('POINT','BBOX') NOT NULL,
+
+        center_lat DOUBLE NULL,
+        center_lon DOUBLE NULL,
+
+        min_lat DOUBLE NULL,
+        min_lon DOUBLE NULL,
+        max_lat DOUBLE NULL,
+        max_lon DOUBLE NULL,
+
+        start_date DATE NULL,
+        end_date DATE NULL,
+
+        register_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (user_id) REFERENCES users(id)
+            ON DELETE CASCADE
+    );
+    """
+
+    cursor.execute(create_queries)
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def create_table_firms_events(db_name):
+    conn = mysql.connector.connect(database=db_name, **database_config)
+    cursor = conn.cursor()
+
+    create_firms = f"""
+    CREATE TABLE firms_events (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        query_id INT UNSIGNED NOT NULL,
+
+        latitude DOUBLE NOT NULL,
+        longitude DOUBLE NOT NULL,
+        brightness DOUBLE,
+        confidence VARCHAR(10),
+        satellite VARCHAR(10),
+
+        acq_date DATE,
+        acq_time INT,
+
+        register_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (query_id) REFERENCES spatial_queries(id)
+            ON DELETE CASCADE
+    );
+    """
+
+    cursor.execute(create_firms)
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def create_table_weather_hourly(db_name):
+    conn = mysql.connector.connect(database=db_name, **database_config)
+    cursor = conn.cursor()
+
+    create_weather = f"""
+    CREATE TABLE weather_hourly (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        query_id INT UNSIGNED NOT NULL,
+
+        timestamp DATETIME NOT NULL,
+        temperature_2m DOUBLE,
+        apparent_temperature DOUBLE,
+        wind_speed_10m DOUBLE,
+        relative_humidity_2m DOUBLE,
+
+        register_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (query_id) REFERENCES spatial_queries(id)
+            ON DELETE CASCADE
+    );
+    """
+
+    cursor.execute(create_weather)
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+if __name__ == "__main__":
+    db = database_name
+
+    drop_create_database(db)
+    create_table_users(db)
+    create_table_spatial_queries(db)
+    create_table_firms_events(db)
+    create_table_weather_hourly(db)
